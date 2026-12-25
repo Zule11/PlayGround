@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#071b2c">
+  <title>Runway Rush — Turbo Flight</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="game" aria-label="Runway Rush 3D plane game"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Runway Rush home"><span class="brand-mark">✦</span><span>SKY<span class="brand-light">RUN</span></span></a>
+      <div class="airport-tag"><span class="live-dot"></span><span>HORIZON INTERNATIONAL</span><span class="tag-divider"></span><span>RWY 09</span></div>
+      <button id="soundBtn" class="icon-button" aria-label="Toggle sound"><span class="sound-on">♫</span></button>
+    </header>
+    <section class="hud" aria-live="polite">
+      <div class="speed-card">
+        <div class="metric-label"><span class="metric-dot"></span> AIRSPEED <span class="unit">KM/H</span></div>
+        <div class="speed-row"><span id="speedValue" class="speed-value">000</span><span class="speed-limit">/ 500</span></div>
+        <div class="speed-track"><span id="speedFill"></span></div>
+        <div class="speed-foot"><span id="speedMode">READY FOR TAKEOFF</span><span id="boostStatus">TURBO <b>—</b></span></div>
+      </div>
+      <div class="score-card"><div class="metric-label">FLIGHT DISTANCE</div><div class="score-row"><span id="distanceValue">0</span><small>m</small></div><div class="score-sub">BEST <span id="bestValue">0</span> m</div></div>
+    </section>
+    <div class="altitude-chip"><span class="altitude-icon">⌁</span><span>ALT</span><b id="altitude">GROUND</b></div>
+    <div class="toast" id="toast"><span>✦</span><b>TURBO CHARGED</b><small>500 KM/H</small></div>
+    <section id="startScreen" class="screen screen-start">
+      <div class="eyebrow"><span></span> CLEAR SKIES. FULL THROTTLE. <span></span></div>
+      <h1>RUNWAY<br><em>RUSH</em></h1>
+      <p class="intro">Own the runway. Catch the turbo gates.<br>Push your plane to <b>500 km/h.</b></p>
+      <button class="primary-button" id="startBtn"><span>START YOUR ENGINES</span><b>↗</b></button>
+      <div class="control-hint"><span class="keycap">←</span><span class="keycap">→</span><span>STEER</span><span class="hint-gap"></span><span class="keycap" style="color:#d7ff56">✦</span><span>COLLECT TURBO</span></div>
+      <div class="touch-hint">TOUCH LEFT / RIGHT TO STEER</div>
+    </section>
+    <section id="endScreen" class="screen screen-end hidden">
+      <div class="eyebrow"><span></span> FLIGHT COMPLETE <span></span></div>
+      <h2>RUNWAY<br><em>REPLAY?</em></h2>
+      <p class="intro">Distance <b id="finalDistance">0 m</b> <span class="result-sep">·</span> Top speed <b id="finalSpeed">0 km/h</b></p>
+      <button class="primary-button" id="restartBtn"><span>FLY AGAIN</span><b>↻</b></button>
+    </section>
+    <div class="bottom-bar"><span><i>●</i> WIND 04 KT</span><span class="bottom-center">FLIGHT DECK <b>01</b></span><span>V 1.09.24</span></div>
+    <div class="boost-flash" id="boostFlash"></div>
+    <div class="mobile-controls" aria-label="Steering controls"><button id="leftBtn" aria-label="Steer left">‹</button><button id="rightBtn" aria-label="Steer right">›</button></div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
