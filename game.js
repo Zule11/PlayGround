@@ -7,7 +7,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   let W = 0, H = 0, dpr = 1, lastTime = 0, gameState = 'ready', elapsed = 0, distance = 0, speed = 0, topSpeed = 0;
-  let planeX = 0, steering = 0, boostTime = 0, shake = 0, toastTimer = 0, boostGlow = 0, takeoffTime = 0, soundOn = true;
+  let planeX = 0, steering = 0, boostTime = 0, shake = 0, toastTimer = 0, boostGlow = 0, takeoffTime = 0, isFlying = false, soundOn = true;
   let worldOffset = 0, spawnTimer = 0, objects = [], particles = [], best = Number(localStorage.getItem('runwayRushBest') || 0);
   let pointerKeys = { left: false, right: false };
   ui.best.textContent = best;
@@ -21,6 +21,7 @@
   window.addEventListener('resize', resize); resize();
 
   function horizon() { return H * (H < 560 ? .39 : .405); }
+  function flightProgress() { return isFlying ? clamp((takeoffTime - 1.2) / 3.3, 0, 1) : 0; }
   function runwayHalf(z) { return lerp(W * .055, W * .47, Math.pow(clamp(z, 0, 1), .91)); }
   function project(x, z) { const y0 = horizon(); const depth = Math.pow(clamp(z, 0, 1.08), 1.3); return { x: W / 2 + x * runwayHalf(z), y: y0 + (H - y0) * depth, scale: .16 + depth * 1.1 }; }
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -41,16 +42,18 @@
       const cx = W * (.09 + i * .2) - (worldOffset * .035 % (W * .18));
       ctx.beginPath(); ctx.ellipse(cx, H * (.13 + (i % 2) * .09), W * .085, 7 + i % 2 * 3, 0, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.save(); ctx.globalAlpha *= 1 - flightProgress();
     ctx.fillStyle = '#879f9c'; ctx.beginPath(); ctx.moveTo(0, h + 4);
     for (let i = 0; i <= 18; i++) { const x = W * i / 18; const y = h - H * (.035 + Math.sin(i * 1.7) * .018 + Math.cos(i * .79) * .02); ctx.lineTo(x, y); }
     ctx.lineTo(W, h + 20); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#9bb2a7'; ctx.beginPath(); ctx.moveTo(0, h + 12);
     for (let i = 0; i <= 22; i++) { const x = W * i / 22; const y = h - H * (.015 + Math.sin(i * 1.1 + 1) * .011 + Math.cos(i * 1.91) * .008); ctx.lineTo(x, y); }
-    ctx.lineTo(W, h + 30); ctx.closePath(); ctx.fill();
+    ctx.lineTo(W, h + 30); ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
   function drawAirport() {
     const h = horizon();
+    ctx.save(); ctx.globalAlpha *= 1 - flightProgress();
     // Broad apron and grassy margins.
     ctx.fillStyle = '#91a797'; ctx.fillRect(0, h, W, H - h);
     ctx.fillStyle = '#b2b7a3'; ctx.beginPath(); ctx.moveTo(W * .15, h); ctx.lineTo(W * .85, h); ctx.lineTo(W * 1.2, H); ctx.lineTo(-W * .2, H); ctx.closePath(); ctx.fill();
@@ -82,6 +85,7 @@
         ctx.fillStyle = '#f3e5ad'; ctx.beginPath(); ctx.arc(x, y, Math.max(1.2, s * 2), 0, Math.PI * 2); ctx.fill();
       }
     }
+    ctx.restore();
   }
   function drawBuilding(x, y, w, h, color) {
     ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
@@ -92,8 +96,30 @@
     ctx.fillStyle = 'rgba(54,83,84,.28)'; ctx.fillRect(x, y + h - 4, w, 4);
   }
 
+  function drawFlightClouds() {
+    const progress = flightProgress();
+    if (progress <= 0) return;
+    ctx.save(); ctx.globalAlpha *= progress * .72;
+    for (let i = 0; i < 13; i++) {
+      const span = W + 260;
+      const x = ((i * W * .31 - worldOffset * .19) % span + span) % span - 130;
+      const phase = (i * .173 + worldOffset * .00024) % 1;
+      const y = H * (.49 + phase * .45);
+      const size = (W * .025 + H * .014) * (.55 + (i % 4) * .26);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,.76)' : 'rgba(244,251,247,.58)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, size * 2.5, size * .48, -.06, 0, Math.PI * 2);
+      ctx.ellipse(x - size * .8, y - size * .13, size * .78, size * .53, -.08, 0, Math.PI * 2);
+      ctx.ellipse(x + size * .25, y - size * .28, size, size * .7, .04, 0, Math.PI * 2);
+      ctx.ellipse(x + size * 1.08, y - size * .09, size * .76, size * .5, .08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawRunway() {
     const h = horizon();
+    ctx.save(); ctx.globalAlpha *= 1 - flightProgress();
     const rw = ctx.createLinearGradient(0, h, 0, H); rw.addColorStop(0, '#737c7b'); rw.addColorStop(.4, '#606a6a'); rw.addColorStop(1, '#4c5859');
     ctx.fillStyle = rw; ctx.beginPath(); ctx.moveTo(W / 2 - runwayHalf(0), h); ctx.lineTo(W / 2 + runwayHalf(0), h); ctx.lineTo(W / 2 + runwayHalf(1), H); ctx.lineTo(W / 2 - runwayHalf(1), H); ctx.closePath(); ctx.fill();
     // Fine surface seams.
@@ -120,9 +146,11 @@
       for (let i = -3; i <= 3; i++) { ctx.fillStyle = 'rgba(237,239,220,.74)'; ctx.beginPath(); ctx.moveTo(W / 2 + i * W * .026, H * .86); ctx.lineTo(W / 2 + i * W * .03, H * .97); ctx.lineTo(W / 2 + i * W * .019, H * .97); ctx.lineTo(W / 2 + i * W * .019, H * .86); ctx.closePath(); ctx.fill(); }
       ctx.fillStyle = 'rgba(242,239,214,.5)'; ctx.font = `800 ${Math.max(12, W * .02)}px 'Barlow Condensed', sans-serif`; ctx.textAlign = 'center'; ctx.fillText('09', W / 2, H * .77);
     }
+    ctx.restore();
   }
 
   function drawObjects() {
+    ctx.save(); ctx.globalAlpha *= 1 - flightProgress();
     const sorted = objects.slice().sort((a, b) => a.z - b.z);
     for (const o of sorted) {
       if (o.z < 0 || o.z > 1.15) continue;
@@ -130,6 +158,7 @@
       if (o.type === 'boost') drawBoostGate(x, y, sc, o);
       else drawCart(x, y, sc, o);
     }
+    ctx.restore();
   }
   function drawBoostGate(x, y, sc, o) {
     const s = sc * clamp(W / 1100, .55, 1.3); const w = 33 * s, h = 35 * s;
@@ -156,8 +185,8 @@
 
   function drawPlane() {
     const x = W / 2 + planeX * runwayHalf(.82) * .62;
-    const airborne = gameState === 'playing' && speed > 390 ? Math.min(1, takeoffTime / 2) : 0;
-    const baseY = H * (H < 560 ? .82 : .825) - airborne * H * .12;
+    const airborne = gameState === 'playing' && (speed > 390 || isFlying) ? clamp(takeoffTime / 6, 0, 1) : 0;
+    const baseY = H * (H < 560 ? .82 : .825) - airborne * H * .27;
     const tilt = steering * -.11;
     const scale = clamp(W / 1100, .68, 1.2);
     ctx.save(); ctx.translate(x, baseY); ctx.rotate(tilt); ctx.scale(scale, scale);
@@ -204,7 +233,7 @@
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     if (shake > 0) ctx.translate(rnd(-shake, shake), rnd(-shake / 2, shake / 2));
-    drawSky(); drawAirport(); drawRunway(); drawObjects(); drawParticles(); drawPlane();
+    drawSky(); drawAirport(); drawRunway(); drawObjects(); drawFlightClouds(); drawParticles(); drawPlane();
     ctx.restore();
   }
   function drawParticles() {
@@ -245,20 +274,28 @@
     if (gameState === 'playing') {
       steering = (pointerKeys.right || keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (pointerKeys.left || keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
       planeX = clamp(planeX + steering * dt * (boostTime > 0 ? .92 : .8), -.86, .86);
-      if (boostTime > 0) { boostTime -= dt; speed = lerp(speed, 500, Math.min(1, dt * 8)); }
+      if (boostTime > 0) { boostTime = Math.max(0, boostTime - dt); speed = lerp(speed, 500, Math.min(1, dt * 8)); }
+      else if (isFlying) speed = lerp(speed, 430, Math.min(1, dt * 1.2));
       else speed = lerp(speed, 245 + Math.min(65, distance * .04), dt * .21);
-      if (speed > 390) takeoffTime += dt; else takeoffTime = Math.max(0, takeoffTime - dt * 2);
+      if (isFlying || speed > 390) takeoffTime += dt;
+      else takeoffTime = Math.max(0, takeoffTime - dt * 2);
+      if (!isFlying && takeoffTime >= 1.2) {
+        isFlying = true;
+        objects = [];
+      }
       distance += speed / 3.6 * dt;
       worldOffset += speed * dt;
       topSpeed = Math.max(topSpeed, speed);
-      spawn();
-      for (const o of objects) {
-        o.z += dt * (.14 + speed / 480 * .3);
-        if (!o.hit && o.z > .72 && o.z < 1.04 && Math.abs(o.x - planeX * .62) < (o.type === 'boost' ? .25 : .2)) {
-          if (o.type === 'boost') collect(o); else { o.hit = true; crash(); }
-        } else if (!o.hit && o.z > 1.01) o.hit = true;
+      if (!isFlying) {
+        spawn();
+        for (const o of objects) {
+          o.z += dt * (.14 + speed / 480 * .3);
+          if (!o.hit && o.z > .72 && o.z < 1.04 && Math.abs(o.x - planeX * .62) < (o.type === 'boost' ? .25 : .2)) {
+            if (o.type === 'boost') collect(o); else { o.hit = true; crash(); }
+          } else if (!o.hit && o.z > 1.01) o.hit = true;
+        }
+        objects = objects.filter(o => o.z < 1.18 && (!o.hit || o.z < 1.1));
       }
-      objects = objects.filter(o => o.z < 1.18 && (!o.hit || o.z < 1.1));
     } else if (gameState === 'ready') { worldOffset += 32 * dt; }
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) ui.toast.classList.remove('show'); }
     boostGlow = Math.max(0, boostGlow - dt);
@@ -267,10 +304,10 @@
     particles = particles.filter(p => p.life > 0);
     const shownSpeed = Math.max(0, Math.round(speed));
     ui.speed.textContent = String(shownSpeed).padStart(3, '0'); ui.fill.style.width = `${shownSpeed / 5}%`;
-    ui.mode.textContent = gameState === 'ready' ? 'READY FOR TAKEOFF' : boostTime > 0 ? '✦ TURBO ENGAGED' : speed > 390 ? 'LIFT — CLIMBING' : gameState === 'crashed' ? 'FLIGHT ENDED' : 'FULL THROTTLE';
+    ui.mode.textContent = gameState === 'ready' ? 'READY FOR TAKEOFF' : gameState === 'crashed' ? 'FLIGHT ENDED' : isFlying ? '✦ AIRBORNE — CRUISING' : boostTime > 0 ? '✦ TURBO ENGAGED' : speed > 390 ? 'LIFT — CLIMBING' : 'FULL THROTTLE';
     ui.boost.innerHTML = boostTime > 0 ? `TURBO <b>${boostTime.toFixed(1)}s</b>` : 'TURBO <b>—</b>';
     ui.distance.textContent = Math.floor(distance).toLocaleString();
-    ui.altitude.textContent = takeoffTime > 1.8 ? `${Math.round(12 + (takeoffTime - 1.8) * 22)} FT` : speed > 390 ? 'LIFTING' : 'GROUND';
+    ui.altitude.textContent = isFlying ? `${Math.round(clamp(80 + (takeoffTime - 1.2) * 95, 80, 12000)).toLocaleString()} FT` : speed > 390 ? 'LIFTING' : 'GROUND';
     if (Math.floor(distance) > best) { best = Math.floor(distance); localStorage.setItem('runwayRushBest', best); ui.best.textContent = best; }
   }
   let keys = new Set();
@@ -278,7 +315,7 @@
   requestAnimationFrame(frame);
 
   function startGame() {
-    gameState = 'playing'; distance = 0; speed = 95; topSpeed = 95; planeX = 0; boostTime = 0; takeoffTime = 0; objects = []; particles = []; spawnTimer = 50; elapsed = 0;
+    gameState = 'playing'; distance = 0; speed = 95; topSpeed = 95; planeX = 0; boostTime = 0; takeoffTime = 0; isFlying = false; objects = []; particles = []; spawnTimer = 50; elapsed = 0;
     ui.start.classList.add('hidden'); ui.end.classList.add('hidden');
   }
   $('startBtn').addEventListener('click', startGame); $('restartBtn').addEventListener('click', startGame);
